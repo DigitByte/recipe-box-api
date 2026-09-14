@@ -1,0 +1,8 @@
+# Virtual environment
+.venv/
+
+# Local instance config (may contain secrets)
+instance/
+
+# Local data (databases, temp files, etc.)
+data/
