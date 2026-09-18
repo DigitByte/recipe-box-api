@@ -1,8 +1,14 @@
-# Virtual environment
+# Virtual environments
 .venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
 
 # Local instance config (may contain secrets)
 instance/
 
-# Local data (databases, temp files, etc.)
+# Local data
 data/
+*.db
