@@ -77,3 +77,37 @@ def register():
         ),
         201,
     )
+@app.post("/login")
+def login():
+    data = request.get_json(silent=True) or {}
+
+    username = data.get("username")
+    password = data.get("password")
+
+    if not isinstance(username, str) or not username.strip():
+        return jsonify({"error": "username is required"}), 400
+
+    if not isinstance(password, str) or not password:
+        return jsonify({"error": "password is required"}), 400
+
+    db = get_db()
+
+    user = db.execute(
+        """
+        SELECT id, username, email, password_hash
+        FROM users
+        WHERE username = ?
+        """,
+        (username.strip(),),
+    ).fetchone()
+
+    if user is None or not verify_password(user["password_hash"], password):
+        return jsonify({"error": "invalid credentials"}), 401
+
+    return jsonify(
+        {
+            "id": user["id"],
+            "username": user["username"],
+            "email": user["email"],
+        }
+    ), 200
