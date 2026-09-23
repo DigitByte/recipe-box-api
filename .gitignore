@@ -12,3 +12,4 @@ instance/
 # Local data
 data/
 *.db
+.env
