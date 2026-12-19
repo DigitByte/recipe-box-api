@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#fffcf6" />
+    <title>Recipe Box | Your personal cookbook</title>
+    <link rel="icon" href="/static/pot.svg" />
+    <link rel="stylesheet" href="/static/site.css" />
+    <script src="/static/site.js" defer></script>
+  </head>
+  <body>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      style="display: none"
+      aria-hidden="true"
+    >
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M4 12h16m-7-7 7 7-7 7" />
+      </symbol>
+      <symbol id="book" viewBox="0 0 24 24">
+        <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14" />
+      </symbol>
+      <symbol id="save" viewBox="0 0 24 24">
+        <path d="M5 4q0-2 2-2h10q2 0 2 2v18l-7-5-7 5Z" />
+      </symbol>
+      <symbol id="clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </symbol>
+      <symbol id="glass" viewBox="0 0 24 24">
+        <circle cx="10" cy="10" r="7" />
+        <path d="m16 16 5 5" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="wrap bar">
+        <a class="logo" href="/"
+          ><img width="40" height="40" src="/static/pot.svg" alt="" />Recipe
+          Box</a
+        >
+        <nav>
+          <button id="explore" aria-current="page">Explore</button
+          ><button id="mine">
+            <svg><use href="#book" /></svg>My recipes
+          </button>
+        </nav>
+        <div class="actions" id="guest">
+          <button id="login">Log in</button
+          ><button class="primary" id="signup">Sign up</button>
+        </div>
+        <div class="actions" id="member" hidden>
+          <span id="identity"></span><button id="logout">Log out</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero" id="hero">
+        <div class="intro">
+          <div class="eyebrow">Your digital cookbook</div>
+          <h1>Your recipes,<br /><em>all in one place.</em></h1>
+          <p>
+            Save the dishes you love, write down your own recipes, and find them
+            when it’s time to cook.
+          </p>
+          <button class="primary big" id="start">
+            Get started <svg><use href="#arrow" /></svg>
+          </button>
+        </div>
+        <button id="feature" aria-label="View Tomato Basil Spaghetti recipe">
+          <img
+            src="/static/pasta.jpg"
+            alt="Spaghetti with tomato sauce and basil"
+            fetchpriority="high"
+          />
+          <span
+            >Tomato Basil Spaghetti <svg><use href="#arrow" /></svg
+          ></span>
+        </button>
+      </section>
+      <section class="collection">
+        <div class="tools">
+          <h2 id="heading">Recipes to try</h2>
+          <label class="search"
+            ><svg><use href="#glass" /></svg
+            ><input
+              type="search"
+              id="search"
+              aria-label="Search recipes"
+              placeholder="Search recipes"
+          /></label>
+          <button class="primary" id="add" hidden>+ New recipe</button>
+        </div>
+        <div id="notice" role="status"></div>
+        <div id="grid"></div>
+      </section>
+    </main>
+    <footer class="wrap">
+      Recipe Box · Classroom demo. Use sample data. Accounts and recipes reset
+      when the server restarts.
+    </footer>
+    <dialog id="modal" aria-labelledby="modalTitle">
+      <button id="close" aria-label="Close">×</button>
+      <div id="content"></div>
+      <p id="error" role="alert"></p>
+    </dialog>
+    <template id="auth">
+      <h2 id="modalTitle"></h2>
+      <form>
+        <label
+          >Username<input
+            name="username"
+            required
+            autocomplete="username"
+            maxlength="60"
+            pattern=".*\S.*"
+        /></label>
+        <label
+          >Email<input name="email" type="email" autocomplete="email" required
+        /></label>
+        <label
+          >Password<input name="password" type="password" required
+        /></label>
+        <small
+          >Demo only. Use a sample email and a unique password. Data resets when
+          the server restarts.</small
+        >
+        <button class="primary big"></button>
+      </form>
+      <button id="switch"></button>
+    </template>
+    <template id="editor">
+      <h2 id="modalTitle"></h2>
+      <form>
+        <label
+          >Recipe title<input
+            name="title"
+            required
+            maxlength="160"
+            placeholder="Grandma’s tomato soup"
+        /></label>
+        <label
+          >Recipe notes<textarea
+            name="instructions"
+            rows="8"
+            required
+            placeholder="Add ingredients, quantities and cooking steps…"
+          ></textarea>
+        </label>
+        <button class="primary big">Save recipe</button>
+      </form>
+    </template>
+  </body>
+</html>

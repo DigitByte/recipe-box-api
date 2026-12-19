@@ -71,3 +71,25 @@ In a second terminal at the project root, run the following commands.
 curl -i http://127.0.0.1:10000/health
 venv/bin/python scripts/acceptance_checks.py http://127.0.0.1:10000 --gateway
 ```
+
+## Browser interface
+
+Open the gateway root at [Recipe Box](https://recipe-box-api-akew.onrender.com/) or use the local gateway URL after starting all three servers. The health check stays at `/health`.
+
+1. Browse sample dishes without an account. Search includes recipe titles and notes.
+2. Choose **Sign up** with a test username, sample email and a unique password of at least eight characters. Registration is followed by login.
+3. In **My recipes**, create a recipe with a title and notes, or use a bookmark on **Explore** to save an editable copy. Open a saved recipe to edit or delete it.
+4. Log out, then log back in to check your saved recipes before the demo resets.
+
+The gateway serves HTML, CSS and JavaScript directly. There is no frontend build step. The browser keeps the 15-minute JWT in session storage for the current tab. The gateway forwards it with protected requests. The recipes service checks ownership from the JWT. The browser never receives the internal service token. A partial profile offers a retry instead of showing an empty cookbook.
+
+### Photography and type
+
+Photos are hosted locally under the [Pexels license](https://www.pexels.com/license/).
+
+- [Tomato spaghetti by Luisa Bastidas](https://www.pexels.com/photo/spaghetti-with-sauce-on-the-plate-17499766/)
+- [Avocado toast by Nicola Barts](https://www.pexels.com/photo/avocado-with-poached-egg-sandwich-7936743/)
+- [Greek salad by Christina Petsos](https://www.pexels.com/photo/top-view-of-a-salad-on-white-plate-14016727/)
+- [Pancakes by Anete Lusina](https://www.pexels.com/photo/pile-of-delicious-pancakes-with-fresh-berries-4800795/)
+
+Fraunces and DM Sans are bundled with their SIL Open Font Licenses in `gateway/static`.
