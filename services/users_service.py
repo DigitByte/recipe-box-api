@@ -11,6 +11,7 @@ from services.users_db import DATABASE, init_db
 app = Flask(__name__)
 
 JWT_SECRET = require_env("JWT_SECRET")
+MIN_PASSWORD_LENGTH = 8
 init_db()
 
 
@@ -46,6 +47,11 @@ def register():
 
     if not isinstance(password, str) or not password:
         return jsonify({"error": "password is required"}), 400
+
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return jsonify(
+            {"error": f"password must be at least {MIN_PASSWORD_LENGTH} characters"}
+        ), 400
 
     db = get_db()
 

@@ -32,7 +32,7 @@ def make_user(label):
     body = {
         "username": f"{label}_{SUFFIX}",
         "email": f"{label}_{SUFFIX}@example.com",
-        "password": "pw12345",
+        "password": "pw12345678",
     }
     r = post("/register", body)
     token = post("/login", {"username": body["username"], "password": body["password"]}).json()["token"]
