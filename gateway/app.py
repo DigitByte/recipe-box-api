@@ -25,13 +25,24 @@ def call(base_url, path, internal=False):
     if internal:
         headers["X-Internal-Service-Token"] = INTERNAL_SERVICE_TOKEN
 
-    return requests.request(
+    local = app.config.get("LOCAL_SERVICES")
+    if local:
+        from werkzeug.wrappers import Request
+
+        service = local["recipes" if internal else "users"]
+        with Request.from_values(path, method=request.method, headers=headers,
+                                 data=request.get_data()) as subrequest:
+            return Response.from_app(service, subrequest.environ, buffered=True)
+
+    upstream = requests.request(
         request.method,
         base_url + path,
         headers=headers,
         data=request.get_data(),
         timeout=TIMEOUT,
     )
+    return Response(upstream.content, status=upstream.status_code,
+                    content_type=upstream.headers.get("Content-Type"))
 
 
 def forward(base_url, path, name, internal=False):
@@ -42,11 +53,12 @@ def forward(base_url, path, name, internal=False):
     except requests.exceptions.ConnectionError:
         return jsonify({"error": f"{name} service unavailable"}), 503
 
-    return Response(
-        upstream.content,
-        status=upstream.status_code,
-        content_type=upstream.headers.get("Content-Type"),
-    )
+    return upstream
+
+
+@app.get("/health")
+def health():
+    return jsonify(status="ok")
 
 
 @app.post("/register")
@@ -79,13 +91,9 @@ def profile():
         return jsonify({"error": "users service unavailable"}), 503
 
     if user_response.status_code != 200:
-        return Response(
-            user_response.content,
-            status=user_response.status_code,
-            content_type=user_response.headers.get("Content-Type"),
-        )
+        return user_response
 
-    body = {"user": user_response.json(), "recipes": None, "partial": True, "missing": ["recipes"]}
+    body = {"user": user_response.get_json(), "recipes": None, "partial": True, "missing": ["recipes"]}
 
     try:
         recipes_response = call(RECIPES_URL, "/recipes", internal=True)
@@ -93,7 +101,7 @@ def profile():
         return jsonify(body), 200
 
     if recipes_response.status_code == 200:
-        body["recipes"] = recipes_response.json()
+        body["recipes"] = recipes_response.get_json()
         body["partial"] = False
         body["missing"] = []
 

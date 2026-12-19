@@ -2,3 +2,4 @@ PyJWT
 python-dotenv
 Flask
 requests
+gunicorn==27.0.1

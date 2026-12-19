@@ -45,3 +45,29 @@ Clients register and log in through port 5000. Use the returned bearer token for
 To run the original application instead, stop the gateway, use the default users database, then run `python -m services.users_db` and `python -m app.main`. The original app keeps recipes in memory.
 
 For an already running disposable instance, use `python scripts/acceptance_checks.py http://127.0.0.1:5000` and append `--gateway` for the split. These direct checks create accounts in the target database. Use the isolated verifier above for routine testing.
+
+## Render classroom demo
+
+The free Blueprint in `render.yaml` runs three Gunicorn servers on one instance.
+Only the gateway binds to Render's public port. Render generates the two secrets
+as environment variables. The launcher adds a fresh session value at each start.
+Use fictional data only. SQLite files on this free instance disappear on restart,
+redeploy or idle spin-down. Register and log in again after a reset.
+
+To try the launcher locally after installing requirements, use an empty test
+directory for both databases and keep the virtual environment active.
+
+```sh
+export JWT_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+export INTERNAL_SERVICE_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+demo_dir="$(mktemp -d)"
+export USERS_DB="$demo_dir/users.db" RECIPES_DB="$demo_dir/recipes.db"
+PORT=10000 bash scripts/start.sh
+```
+
+In a second terminal at the project root, run the following commands.
+
+```sh
+curl -i http://127.0.0.1:10000/health
+venv/bin/python scripts/acceptance_checks.py http://127.0.0.1:10000 --gateway
+```
