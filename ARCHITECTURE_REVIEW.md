@@ -2,6 +2,8 @@
 
 Checklist: three ports (5000 gateway, 5001 users, 5002 recipes), two checks on the recipes service, one 2 second timeout, partial response marked with `"partial": true` and `"missing": ["recipes"]`.
 
+> Historical snapshot of the original service split. For the current shared relational schema, migration and Compose setup, see the [README](README.md).
+
 ## (1) Ownership table
 
 | Piece | Owner | Port |

@@ -7,7 +7,7 @@
     <title>Recipe Box | Your personal cookbook</title>
     <link rel="icon" href="/static/pot.svg" />
     <link rel="stylesheet" href="/static/site.css?v=2" />
-    <script src="/static/site.js?v=2" defer></script>
+    <script src="/static/site.js?v=3" defer></script>
   </head>
   <body>
     <svg
@@ -85,8 +85,8 @@
       </section>
     </main>
     <footer class="wrap">
-      Recipe Box · Classroom demo. Use sample data. Accounts and recipes reset
-      when the server restarts.
+      Recipe Box · Classroom demo. Use sample data.
+      {% if temporary %}Accounts and recipes reset when the server restarts.{% endif %}
     </footer>
     <dialog id="modal" aria-labelledby="modalTitle">
       <button id="close" aria-label="Close">×</button>
@@ -110,10 +110,10 @@
         <label
           >Password<input name="password" type="password" required
         /></label>
-        <small
-          >Demo only. Use a sample email and a unique password. Data resets when
-          the server restarts.</small
-        >
+        <small>
+          Use a sample email and a unique password.
+          {% if temporary %}Data resets when the server restarts.{% endif %}
+        </small>
         <button class="primary big"></button>
       </form>
       <button id="switch"></button>
@@ -130,7 +130,7 @@
         /></label>
         <label
           >Recipe notes<textarea
-            name="instructions"
+            name="instructions" maxlength="20000"
             rows="8"
             required
             placeholder="Add ingredients, quantities and cooking steps…"

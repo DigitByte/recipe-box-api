@@ -1,76 +1,112 @@
 # Recipe Box API
 
-The gateway combines a user profile with that user's recipes. The original Flask application remains in `app/main.py` for contract comparisons. See the [architecture review](ARCHITECTURE_REVIEW.md) for the ownership rules and outage behavior.
+[Open the cookbook](https://recipe-box-api-akew.onrender.com/) · [Check API health](https://recipe-box-api-akew.onrender.com/health)
 
-## Set up and verify
+Recipe Box is a Flask app for collecting recipes. Register, sign in and create a recipe in **My recipes**, or save a copy of a featured dish. Each account owns its recipes. Use fictional data on the free Render demo. Its SQLite data resets when the instance sleeps, restarts or redeploys.
 
-From the project root on macOS or Linux, run the following with Python 3.13.
+## Quick start with Docker Compose
+
+Install Git, Python 3 and Docker with Compose v2 or later. Start the Docker engine. The following commands work in a fresh checkout with access to the repository. Python is only needed on the host to generate local secrets.
+
+```sh
+git clone https://github.com/DigitByte/recipe-box-api.git
+cd recipe-box-api
+python3 scripts/setup_env.py
+docker compose up --build --wait
+curl -i http://127.0.0.1:8080/health
+docker compose exec -T api python scripts/check_api.py
+```
+
+Open [the local cookbook](http://127.0.0.1:8080/). Health should return HTTP 200 and `{"status":"ok"}`. The check creates two test users, verifies that one cannot access the other's recipes, and deletes its test recipes. It leaves those users in your local database.
+
+The setup script reads [the environment template](.env.example) and generates three independent random values in an ignored `.env`. It refuses to overwrite an existing file. For an older checkout keep your existing keys, generate a separate `POSTGRES_PASSWORD` before the first Compose start and add it to `.env`. If 8080 is busy, change `HOST_PORT` there and use that port in the browser and curl. The API container still uses 8080 internally.
+
+```sh
+docker compose ps
+docker compose logs --tail=60 api
+docker compose down
+```
+
+The named database volume survives `docker compose down`. Use `docker compose up --wait` to restart. Sign in again because the launcher rotates the session signing key on startup.
+
+## HTTP contract
+
+Send JSON with `Content-Type: application/json`. Protected routes require `Authorization: Bearer <token>`. Substitute the numeric recipe ID for `{id}`.
+
+| Request | Input or result | Success |
+|---|---|---|
+| GET /health | Gateway liveness | 200 |
+| POST /register | username, email and password (8 to 256 characters) | 201 |
+| POST /login | username and password, returns a token valid for 15 minutes | 200 |
+| GET /profile | Current user and first page of recipes | 200 |
+| POST /recipes | title (1 to 160 characters) and instructions (1 to 20,000) | 201 |
+| GET /recipes?page=1&per_page=20 | Own recipes in ID order, page size 1 to 100 | 200 |
+| GET /recipes/{id} | Read one owned recipe | 200 |
+| PUT /recipes/{id} | Change title, instructions or both | 200 |
+| DELETE /recipes/{id} | Delete an owned recipe | 200 |
+| GET /admin/stats | Admin-only user count | 200 |
+
+Lists include an `X-Next-Page` header when more results exist. The profile uses `next_page` for the same purpose. If the recipes service is unavailable, the profile still includes the user along with `partial: true`, `missing: ["recipes"]` and `recipes: null`.
+
+Errors have one JSON field, for example `{"error":"Recipe not found"}`. Invalid input returns 400, duplicate accounts 409, missing or expired credentials 401 and insufficient role 403. Another user's recipe and a nonexistent recipe both return 404. A stopped upstream returns 503 and a two-second timeout returns 504.
+
+### Example requests
+
+Use a new demo username and email each run. The following example uses the default port and a sample password for a local test only.
+
+```sh
+base=http://127.0.0.1:8080
+curl -i "$base/register" -H 'Content-Type: application/json' -d '{"username":"basil","email":"basil@example.com","password":"local-sample-123"}'
+token=$(curl -fsS "$base/login" -H 'Content-Type: application/json' -d '{"username":"basil","password":"local-sample-123"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+curl -i "$base/recipes" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"title":"Tea","instructions":"Steep for five minutes."}'
+curl -i "$base/recipes" -H "Authorization: Bearer $token"
+```
+
+The service hashes passwords with Werkzeug. Registration assigns the user role and rejects client-supplied roles. A trusted operator can test role changes from the local server console after registering the sample user. Admin access grants no extra recipe rights.
+
+```sh
+curl -i "$base/admin/stats" -H "Authorization: Bearer $token"
+docker compose exec -T api python -m flask --app services.users_service set-role basil admin
+curl -i "$base/admin/stats" -H "Authorization: Bearer $token"
+docker compose exec -T api python -m flask --app services.users_service set-role basil user
+```
+
+The first request returns 403 and the second returns 200. The service checks the current role in the database on every request.
+
+## Architecture and storage
+
+The gateway serves the browser and forwards requests to two internal Gunicorn services on loopback. The users service on 5001 issues JWTs. The recipes service on 5002 requires the gateway's internal token and the user's JWT. It uses the signed subject to scope each query. Only the gateway port is published. The [earlier architecture review](ARCHITECTURE_REVIEW.md) documents the original split.
+
+The services now use SQLAlchemy models and one database. A foreign key from recipes.user_id to users.id enforces the relationship. Compose runs PostgreSQL 17 in a separate container with a named volume. Render's Python Blueprint runs the same code on SQLite in `recipe_box.db`. The old standalone files `recipes.db` and `recipes_service.db` remain untouched. Their data is not automatically imported.
+
+`scripts/start.sh` runs Alembic migrations before launching the servers. Set `RECIPE_BOX_DB` to choose a different SQLite file. The Render Blueprint generates `JWT_SECRET` and `INTERNAL_SERVICE_TOKEN` as environment variables. The repository contains no working credentials.
+
+## Python tests and Render-style startup
+
+On macOS or Linux with Python 3.13, run these commands from the repository root. Tests use disposable SQLite files. The original single app in `app/main.py` is a compatibility reference.
 
 ```sh
 python3 -m venv venv
 source venv/bin/activate
 python -m pip install -r requirements.txt
+python -m unittest -v tests.test_backend
 python scripts/verify_split.py
 ```
 
-The verifier starts isolated servers on temporary loopback ports with disposable secrets and empty databases. It checks the original application, the split, direct service authentication and outages. It pauses only its own recipes process and cleans up its servers on exit. No local `.env` or preexisting users are required.
-
-Expect 17/17 baseline matches and 14/17 gateway matches. The gateway must return 404 instead of 403 on the three cross-user requests. The verifier fails on any other difference.
-
-## Run the split manually
-
-For a fresh checkout, create a local `.env` with two separate random values. This command refuses to overwrite an existing file. For an existing installation, check the required names in `config/example.env` and keep existing secrets private.
-
-```sh
-python - <<'PY'
-import secrets
-with open(".env", "x") as f:
-    for key in ("JWT_SECRET", "INTERNAL_SERVICE_TOKEN"):
-        print(f"{key}={secrets.token_hex(32)}", file=f)
-PY
-```
-
-Run each command in a separate terminal from the project root with the virtual environment active.
-
-```sh
-python -m services.users_service    # 5001
-python -m services.recipes_service  # 5002
-python -m gateway.app               # 5000
-```
-
-The services initialize their own tables. The default files are `recipes.db` for users and `recipes_service.db` for recipes. Override them with `USERS_DB` and `RECIPES_DB`. The gateway uses `USERS_URL`, `RECIPES_URL` and a two-second `GATEWAY_TIMEOUT` by default.
-
-Clients register and log in through port 5000. Use the returned bearer token for `/recipes` and `/profile`. Keep the internal service token on the server.
-
-To run the original application instead, stop the gateway, use the default users database, then run `python -m services.users_db` and `python -m app.main`. The original app keeps recipes in memory.
-
-For an already running disposable instance, use `python scripts/acceptance_checks.py http://127.0.0.1:5000` and append `--gateway` for the split. These direct checks create accounts in the target database. Use the isolated verifier above for routine testing.
-
-## Render classroom demo
-
-The free Blueprint in `render.yaml` runs three Gunicorn servers on one instance.
-Only the gateway binds to Render's public port. Render generates the two secrets
-as environment variables. The launcher adds a fresh session value at each start.
-Use fictional data only. SQLite files on this free instance disappear on restart,
-redeploy or idle spin-down. Register and log in again after a reset.
-
-To try the launcher locally after installing requirements, use an empty test
-directory for both databases and keep the virtual environment active.
+The original contract has 17 checks. The gateway matches 14 and intentionally changes the three cross-user responses from 403 to 404. The verifier requires those exact differences and checks stopped and frozen services. To run the Render launcher locally with an isolated database, stop Compose first or use the separate port below.
 
 ```sh
 export JWT_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 export INTERNAL_SERVICE_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
-demo_dir="$(mktemp -d)"
-export USERS_DB="$demo_dir/users.db" RECIPES_DB="$demo_dir/recipes.db"
+export RECIPE_BOX_DB="$(mktemp -d)/demo.db"
 PORT=10000 bash scripts/start.sh
 ```
 
-In a second terminal at the project root, run the following commands.
+From another terminal run `venv/bin/python scripts/check_api.py http://127.0.0.1:10000`. Stop the launcher with Ctrl+C.
 
-```sh
-curl -i http://127.0.0.1:10000/health
-venv/bin/python scripts/acceptance_checks.py http://127.0.0.1:10000 --gateway
-```
+### Troubleshooting
+
+During the first Compose test the API exited with code 126. The logs showed `bash: scripts/start.sh: Permission denied`. The image ran as an unprivileged user and the copied script lacked read access for that user. The Dockerfile now assigns the scripts to the runtime user during the copy. Rebuild with `docker compose up --build --wait` after updating the Dockerfile.
 
 ## Browser interface
 

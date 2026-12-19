@@ -1,163 +1,99 @@
 import hmac
-import os
-import sqlite3
+from flask import g, jsonify, request
+from sqlalchemy import select
+from werkzeug.exceptions import BadRequest, NotFound
 
-from flask import Flask, g, jsonify, request
+from services.common import create_app, json_fields, login_required, require_env
+from services.database import db, close_session, User, Recipe
 
-from services.common import ROOT, decode_token, require_env
-
-app = Flask(__name__)
-
-JWT_SECRET = require_env("JWT_SECRET")
+app = create_app(__name__)
+app.teardown_appcontext(close_session)
 INTERNAL_SERVICE_TOKEN = require_env("INTERNAL_SERVICE_TOKEN")
-DATABASE = os.getenv("RECIPES_DB", str(ROOT / "recipes_service.db"))
-
-
-def get_db():
-    if "db" not in g:
-        g.db = sqlite3.connect(DATABASE)
-        g.db.row_factory = sqlite3.Row
-
-    return g.db
-
-
-@app.teardown_appcontext
-def close_db(error=None):
-    db = g.pop("db", None)
-
-    if db is not None:
-        db.close()
-
-
-def init_db():
-    db = sqlite3.connect(DATABASE)
-    db.execute(
-        """
-        CREATE TABLE IF NOT EXISTS recipes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id TEXT NOT NULL,
-            username TEXT NOT NULL,
-            title TEXT NOT NULL,
-            instructions TEXT NOT NULL
-        )
-        """
-    )
-    db.commit()
-    db.close()
-
-
-init_db()
 
 
 @app.before_request
-def check_callers():
-    # Check 1: the caller must be a trusted service, not a client going direct.
+def check_service():
     sent = request.headers.get("X-Internal-Service-Token", "")
-
-    if not hmac.compare_digest(sent, INTERNAL_SERVICE_TOKEN):
-        return jsonify({"error": "Forbidden"}), 403
-
-    # Check 2: the request must carry a valid user JWT signed with the shared secret.
-    payload = decode_token(request.headers.get("Authorization"), JWT_SECRET)
-
-    if payload is None or not payload.get("sub"):
-        return jsonify({"error": "Invalid or missing token"}), 401
-
-    g.user_id = str(payload["sub"])
-    g.username = payload.get("username")
-
-
-def as_dict(row):
-    return {
-        "id": row["id"],
-        "title": row["title"],
-        "instructions": row["instructions"],
-        "user_id": row["user_id"],
-        "username": row["username"],
-    }
+    if not hmac.compare_digest(sent.encode(), INTERNAL_SERVICE_TOKEN.encode()):
+        return jsonify(error="Forbidden"), 403
 
 
 def find_own(recipe_id):
-    # The token's subject is the only ownership input. A recipe that is not
-    # the caller's looks the same as one that does not exist.
-    return get_db().execute(
-        "SELECT * FROM recipes WHERE id = ? AND user_id = ?",
-        (recipe_id, g.user_id),
-    ).fetchone()
+    if recipe_id > 2147483647:
+        raise NotFound("Recipe not found")
+    recipe = db().scalar(select(Recipe).filter_by(id=recipe_id, user_id=g.user_id))
+    if recipe is None:
+        raise NotFound("Recipe not found")
+    return recipe
+
+
+def recipe_fields():
+    data = json_fields({"title", "instructions"})
+    if len(data.get("title", "")) > 160 or len(data.get("instructions", "")) > 20000:
+        raise BadRequest("Maximum length is 160 for title and 20000 for instructions")
+    return data
 
 
 @app.post("/recipes")
+@login_required
 def create_recipe():
-    data = request.get_json(silent=True) or {}
-
-    title = data.get("title")
-    instructions = data.get("instructions")
-
-    if not title or not instructions:
-        return jsonify({"error": "title and instructions are required"}), 400
-
-    db = get_db()
-    cursor = db.execute(
-        "INSERT INTO recipes (user_id, username, title, instructions) VALUES (?, ?, ?, ?)",
-        (g.user_id, g.username, title, instructions),
-    )
-    db.commit()
-
-    return jsonify(as_dict(find_own(cursor.lastrowid))), 201
+    data = recipe_fields()
+    if len(data) != 2:
+        raise BadRequest("Title and instructions are required")
+    if db().get(User, g.user_id) is None:
+        return jsonify(error="Invalid or missing token"), 401
+    recipe = Recipe(user_id=g.user_id, **data)
+    db().add(recipe)
+    db().commit()
+    return jsonify(recipe.public()), 201
 
 
 @app.get("/recipes")
+@login_required
 def list_recipes():
-    rows = get_db().execute(
-        "SELECT * FROM recipes WHERE user_id = ? ORDER BY id",
-        (g.user_id,),
-    ).fetchall()
-
-    return jsonify([as_dict(row) for row in rows]), 200
+    page = request.args.get("page", "1")
+    size = request.args.get("per_page", "20")
+    if not page.isascii() or not page.isdigit() or len(page) > 7 or int(page) < 1:
+        raise BadRequest("page must be a positive integer up to 9999999")
+    if (
+        not size.isascii()
+        or not size.isdigit()
+        or len(size) > 3
+        or not 1 <= int(size) <= 100
+    ):
+        raise BadRequest("per_page must be between 1 and 100")
+    page, size = int(page), int(size)
+    query = select(Recipe).filter_by(user_id=g.user_id).order_by(Recipe.id)
+    rows = db().scalars(query.offset((page - 1) * size).limit(size + 1)).all()
+    response = jsonify([r.public() for r in rows[:size]])
+    if len(rows) > size:
+        response.headers["X-Next-Page"] = str(page + 1)
+    return response
 
 
 @app.get("/recipes/<int:recipe_id>")
+@login_required
 def get_recipe(recipe_id):
-    recipe = find_own(recipe_id)
-
-    if recipe is None:
-        return jsonify({"error": "Recipe not found"}), 404
-
-    return jsonify(as_dict(recipe)), 200
+    return jsonify(find_own(recipe_id).public())
 
 
 @app.put("/recipes/<int:recipe_id>")
+@login_required
 def update_recipe(recipe_id):
     recipe = find_own(recipe_id)
-
-    if recipe is None:
-        return jsonify({"error": "Recipe not found"}), 404
-
-    data = request.get_json(silent=True) or {}
-
-    title = data.get("title", recipe["title"])
-    instructions = data.get("instructions", recipe["instructions"])
-
-    db = get_db()
-    db.execute(
-        "UPDATE recipes SET title = ?, instructions = ? WHERE id = ? AND user_id = ?",
-        (title, instructions, recipe_id, g.user_id),
-    )
-    db.commit()
-
-    return jsonify(as_dict(find_own(recipe_id))), 200
+    data = recipe_fields()
+    recipe.title = data.get("title", recipe.title)
+    recipe.instructions = data.get("instructions", recipe.instructions)
+    db().commit()
+    return jsonify(recipe.public())
 
 
 @app.delete("/recipes/<int:recipe_id>")
+@login_required
 def delete_recipe(recipe_id):
-    if find_own(recipe_id) is None:
-        return jsonify({"error": "Recipe not found"}), 404
-
-    db = get_db()
-    db.execute("DELETE FROM recipes WHERE id = ? AND user_id = ?", (recipe_id, g.user_id))
-    db.commit()
-
-    return jsonify({"message": "Recipe deleted"}), 200
+    db().delete(find_own(recipe_id))
+    db().commit()
+    return jsonify(message="Recipe deleted")
 
 
 if __name__ == "__main__":

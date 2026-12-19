@@ -8,6 +8,8 @@ PORT="${PORT:-5000}"
 session="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 export JWT_SECRET="$JWT_SECRET.$session"
 
+python -m services.migrate
+
 pids=()
 cleanup() {
     if [ "${#pids[@]}" -gt 0 ]; then
