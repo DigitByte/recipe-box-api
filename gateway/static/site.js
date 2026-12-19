@@ -219,7 +219,22 @@ async function loadProfile() {
   const profile = await api("/profile");
   user = profile.user;
   unavailable = profile.partial;
-  recipes = (profile.recipes || []).reverse();
+  const items = profile.recipes || [];
+  if (profile.next_page) {
+    let page = profile.next_page;
+    try {
+      while (true) {
+        const batch = await api("/recipes?page=" + page + "&per_page=20");
+        items.push(...batch);
+        if (batch.length < 20) break;
+        page++;
+      }
+    } catch (err) {
+      if (!token) throw err;
+      unavailable = true;
+    }
+  }
+  recipes = items.reverse();
   navigate(true);
 }
 function auth(register, pick) {

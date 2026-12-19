@@ -34,13 +34,13 @@ def stop(proc):
 
 
 def verify(folder):
-    for package in ('services', 'gateway', 'app'):
+    for package in ('services', 'gateway', 'app', 'migrations'):
         shutil.copytree(ROOT / package, folder / package, ignore=shutil.ignore_patterns('__pycache__', '*.db', '.env'))
     env = dict(os.environ, JWT_SECRET=secrets.token_hex(32),
                INTERNAL_SERVICE_TOKEN=secrets.token_hex(32),
                USERS_DB=str(folder / 'recipes.db'), RECIPES_DB=str(folder / 'split.db'),
                NO_PROXY='127.0.0.1', no_proxy='127.0.0.1', PYTHON_DOTENV_DISABLED='1')
-    for name in ('GATEWAY_TIMEOUT', 'PYTHONPATH'):
+    for name in ('GATEWAY_TIMEOUT', 'PYTHONPATH', 'POSTGRES_HOST'):
         env.pop(name, None)
     processes = []
 
@@ -73,7 +73,8 @@ def verify(folder):
         contract(base)
         stop(old)
         # Start the split with no prior schema or data.
-        env['USERS_DB'] = str(folder / 'users.db')
+        env['RECIPE_BOX_DB'] = str(folder / 'recipe_box.db')
+        subprocess.run([sys.executable, '-m', 'services.migrate'], cwd=folder, env=env, check=True)
         users, env['USERS_URL'] = start('services.users_service')
         recipes, env['RECIPES_URL'] = start('services.recipes_service')
         _, base = start('gateway.app')

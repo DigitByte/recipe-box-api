@@ -13,3 +13,8 @@ instance/
 data/
 *.db
 .env
+.env.*
+!.env.example
+*.db-*
+*.sqlite*
+.DS_Store
