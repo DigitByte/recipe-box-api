@@ -53,7 +53,6 @@ button,
 .tools,
 .search,
 .meta,
-.eyebrow,
 #feature span {
   display: flex;
   align-items: center;
@@ -173,45 +172,12 @@ nav [aria-current]:after {
 .hero {
   margin-top: 36px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
   border-radius: 26px;
   background: #f6eddd;
   overflow: hidden;
 }
-.intro {
-  padding: clamp(34px, 4.1vw, 60px) clamp(28px, 4vw, 58px);
-}
-.eyebrow {
-  font-size: 12px;
-  font-weight: 740;
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
-  color: var(--rust);
-  gap: 12px;
-}
-.eyebrow:before {
-  content: "";
-  width: 32px;
-  height: 2px;
-  background: currentColor;
-}
-h1 {
-  font-size: clamp(42px, 5.1vw, 72px);
-  line-height: 1.03;
-  letter-spacing: -0.055em;
-  margin: 22px 0;
-}
-em {
-  color: var(--rust);
-  font-weight: 480;
-}
-.intro p {
-  font-size: clamp(16px, 1.35vw, 19px);
-  max-width: 395px;
-  color: #4a5147;
-  margin: 0 0 28px;
-}
 #feature {
+  height: clamp(225px, 26vw, 340px);
   position: relative;
   overflow: hidden;
 }
@@ -246,16 +212,17 @@ em {
   width: 17px;
 }
 .collection {
-  margin: 50px 0 80px;
+  margin: 36px 0 80px;
   min-height: 270px;
 }
+h1,
 h2 {
   font-size: clamp(32px, 3.1vw, 44px);
 }
 .tools {
   margin-bottom: 26px;
 }
-.tools h2 {
+.tools h1 {
   margin-right: auto;
 }
 .search {
@@ -460,22 +427,14 @@ small {
     width: 100%;
     order: 3;
   }
-  .intro {
-    padding: 30px 24px;
-  }
 }
 @media (max-width: 700px) {
-  .hero,
   #grid {
     grid-template-columns: 1fr;
   }
   .hero {
     margin-top: 20px;
     border-radius: 20px;
-  }
-  h1 {
-    font-size: clamp(35px, 10.4vw, 56px);
-    margin: 16px 0;
   }
   .logo {
     font-size: 23px;
@@ -497,10 +456,9 @@ small {
     max-width: 80px;
     font-size: 13px;
   }
-  .intro p {
-    margin-bottom: 21px;
-  }
   #feature {
+    height: auto;
+    width: 100%;
     aspect-ratio: 1.7;
   }
   #feature span {

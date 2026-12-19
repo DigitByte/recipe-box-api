@@ -144,9 +144,6 @@ function render() {
   byId("identity").textContent = user?.username || "";
   byId("hero").hidden = personal;
   byId("heading").textContent = personal ? "My recipes" : "Recipes to try";
-  byId("start").firstChild.textContent = user
-    ? "Add a recipe "
-    : "Get started ";
   byId("add").hidden = !personal;
   byId(personal ? "mine" : "explore").setAttribute("aria-current", "page");
   byId(personal ? "explore" : "mine").removeAttribute("aria-current");
@@ -357,7 +354,6 @@ byId("signup").onclick = () => auth(true);
 byId("logout").onclick = resetSession;
 byId("mine").onclick = () => (user ? navigate(true) : auth(false));
 byId("explore").onclick = () => navigate(false);
-byId("start").onclick = () => (user ? edit() : auth(true));
 byId("add").onclick = () => edit();
 byId("close").onclick = () => dialog.close();
 dialog.onclose = () => {
