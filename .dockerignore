@@ -1,0 +1,11 @@
+*
+!Dockerfile
+!requirements.txt
+!services/
+!gateway/
+!migrations/
+!scripts/
+**/__pycache__
+**/*.pyc
+**/*.db
+**/.env*
