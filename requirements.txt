@@ -1,2 +1,4 @@
 PyJWT
 python-dotenv
+Flask
+requests
