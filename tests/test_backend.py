@@ -4,6 +4,7 @@ import os
 import secrets
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import jwt
@@ -48,6 +49,12 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         token = self.client.post("/login", json=self.login).json["token"]
         self.auth = {"Authorization": "Bearer " + token}
+
+    def test_storage_warning(self):
+        for flag, expected in [("true", True), ("false", False)]:
+            with patch.dict(os.environ, RENDER=flag):
+                page = self.client.get("/").get_data(as_text=True)
+                self.assertEqual("Accounts and recipes reset" in page, expected)
 
     def test_password_and_role(self):
         self.register()

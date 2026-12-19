@@ -69,7 +69,7 @@ def forward(base_url, path, name, internal=False):
 
 @routes.get("/")
 def home():
-    return render_template("index.html")
+    return render_template("index.html", temporary=os.getenv("RENDER") == "true")
 
 
 @routes.get("/health")
