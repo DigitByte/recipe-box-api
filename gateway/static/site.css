@@ -223,35 +223,18 @@ nav [aria-current]:after {
   padding: clamp(36px, 4vw, 56px) 5%;
 }
 .kicker {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  color: #ecb4c1;
-  text-transform: uppercase;
-  font-size: 11px;
-  font-weight: 610;
-  letter-spacing: .23em;
-}
-.kicker::before {
-  content: "";
-  width: 39px;
-  height: 10px;
-  background: currentColor;
-  clip-path: polygon(0 45%, 76% 45%, 87% 0, 100% 50%, 87% 100%, 76% 55%, 0 55%);
+  color: #d6cdd1;
+  font-size: 14px;
+  font-weight: 500;
 }
 .dish {
   font: 385 clamp(54px, 5.6vw, 80px)/.99 Fraunces, Georgia, serif;
   letter-spacing: -.05em;
 }
-.dish em {
-  font-weight: 330;
-  color: #ebdce1;
-}
 .view {
-  gap: 16px;
+  gap: 8px;
   width: fit-content;
   padding: 5px 0;
-  border-bottom: 1px solid #a18c95;
   font-weight: 500;
   font-size: 15px;
 }
@@ -520,7 +503,6 @@ small {
     gap: 22px;
   }
   .dish {font-size: clamp(41px, 11.6vw, 56px);}
-  .kicker {font-size: 10px;}
   .collection {
     margin: 32px 0;
   }
